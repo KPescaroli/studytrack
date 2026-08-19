@@ -1,0 +1,129 @@
+// StudyTrack - Prisma schema
+// PostgreSQL database, one schema shared by all users. Every user-owned
+// row carries a userId foreign key so queries can always be scoped.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+}
+
+enum GoalType {
+  HOURS
+  TASKS
+}
+
+enum GoalPeriod {
+  WEEKLY
+  MONTHLY
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  theme        String   @default("system") // "light" | "dark" | "system"
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subjects      Subject[]
+  tasks         Task[]
+  studySessions StudySession[]
+  goals         Goal[]
+
+  @@map("users")
+}
+
+model Subject {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  professor   String?
+  color       String   @default("#0F766E")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tasks         Task[]
+  studySessions StudySession[]
+
+  @@index([userId])
+  @@map("subjects")
+}
+
+model Task {
+  id          String     @id @default(uuid())
+  title       String
+  description String?
+  priority    Priority   @default(MEDIUM)
+  status      TaskStatus @default(PENDING)
+  dueDate     DateTime?
+  category    String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  subjectId String?
+  subject   Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([subjectId])
+  @@index([userId, status])
+  @@index([userId, dueDate])
+  @@map("tasks")
+}
+
+model StudySession {
+  id          String   @id @default(uuid())
+  durationSec Int
+  date        DateTime @default(now())
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  subjectId String?
+  subject   Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([subjectId])
+  @@index([userId, date])
+  @@map("study_sessions")
+}
+
+model Goal {
+  id        String     @id @default(uuid())
+  type      GoalType   @default(HOURS)
+  period    GoalPeriod @default(WEEKLY)
+  target    Int // minutes for HOURS goals, count for TASKS goals
+  startDate DateTime   @default(now())
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("goals")
+}
